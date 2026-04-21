@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>国产 AI 对话工作台</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <aside class="sidebar">
+        <section class="brand-panel">
+          <p class="eyebrow">Domestic AI Console</p>
+          <h1>国产模型对话工作台</h1>
+          <p class="subtitle">
+            当前仅启用 DeepSeek、千问、文心一言。先逐个平台登录并校验账号，再在主对话区发起聚合。
+          </p>
+          <div class="toolbar">
+            <span id="modeBadge" class="pill">加载中...</span>
+            <span id="platformSummary" class="pill muted">正在读取平台状态...</span>
+          </div>
+        </section>
+
+        <section class="platform-panel">
+          <div class="section-head">
+            <h2>平台账号</h2>
+            <p>豆包已临时下线，后续可再恢复开发。</p>
+          </div>
+          <div id="platformList" class="platform-list"></div>
+        </section>
+
+        <section class="archive-panel">
+          <div class="section-head">
+            <h2>会话归档</h2>
+            <p>当前会话可以保存到本地浏览器，后续可恢复查看。</p>
+          </div>
+          <div id="archiveEmpty" class="archive-empty">还没有归档会话。</div>
+          <div id="archiveList" class="archive-list"></div>
+        </section>
+      </aside>
+
+      <section class="chat-shell">
+        <header class="chat-header">
+          <div>
+            <p class="chat-kicker">Conversation</p>
+            <h2>聚合对话</h2>
+          </div>
+          <div class="chat-header-side">
+            <p class="chat-note">每个平台会以独立回复气泡输出，并显示官方图标。</p>
+            <div class="chat-actions">
+              <button id="collapseAllButton" class="ghost-button" type="button">折叠全部</button>
+              <button id="archiveButton" class="secondary-button" type="button">归档当前会话</button>
+            </div>
+          </div>
+        </header>
+
+        <section id="chatTimeline" class="chat-timeline">
+          <div id="emptyState" class="empty-state">
+            <p class="empty-title">先校验账号，再开始对话。</p>
+            <p class="empty-copy">
+              发送一条消息后，DeepSeek、千问、文心一言会各自生成一条回复，并按流式内容持续更新。
+            </p>
+          </div>
+        </section>
+
+        <section class="composer">
+          <label class="composer-label" for="prompt">输入提示词</label>
+          <textarea
+            id="prompt"
+            rows="4"
+            placeholder="例如：请分别从产品、技术和商业模式三个角度分析这份方案。"
+          ></textarea>
+
+          <div class="composer-row">
+            <label class="upload-chip" for="attachments">
+              <span>添加图片 / PDF</span>
+              <input
+                id="attachments"
+                type="file"
+                accept=".pdf,image/png,image/jpeg,image/webp,image/gif"
+                multiple
+              />
+            </label>
+            <p id="attachmentHint" class="attachment-hint">
+              支持 PDF / PNG / JPG / WEBP / GIF，单文件最大 15MB。
+            </p>
+          </div>
+
+          <div id="attachmentList" class="attachment-list"></div>
+
+          <div class="composer-actions">
+            <button id="submitButton" type="button">发送到已就绪平台</button>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <template id="platformTemplate">
+      <article class="platform-card">
+        <div class="platform-card-head">
+          <div class="platform-brand">
+            <img class="platform-icon" alt="" />
+            <div>
+              <h3 class="platform-name"></h3>
+              <p class="platform-provider"></p>
+            </div>
+          </div>
+          <span class="platform-rank"></span>
+        </div>
+        <div class="platform-meta">
+          <span class="meta-pill platform-model"></span>
+          <span class="meta-pill platform-attachment"></span>
+        </div>
+        <p class="platform-auth"></p>
+        <button class="account-button" type="button">登录 / 校验账号</button>
+      </article>
+    </template>
+
+    <template id="messageTemplate">
+      <article class="message">
+        <div class="message-avatar">
+          <span class="message-avatar-label"></span>
+          <img class="message-avatar-icon" alt="" />
+        </div>
+        <div class="message-body">
+          <header class="message-head">
+            <div class="message-author-wrap">
+              <span class="message-author"></span>
+            </div>
+            <div class="message-tools">
+              <span class="message-status"></span>
+              <button class="message-toggle ghost-button" type="button">折叠</button>
+            </div>
+          </header>
+          <div class="message-meta"></div>
+          <div class="message-content"></div>
+        </div>
+      </article>
+    </template>
+
+    <template id="archiveTemplate">
+      <article class="archive-card">
+        <div class="archive-card-head">
+          <div>
+            <h3 class="archive-title"></h3>
+            <p class="archive-meta"></p>
+          </div>
+        </div>
+        <div class="archive-actions">
+          <button class="archive-restore ghost-button" type="button">恢复</button>
+          <button class="archive-delete ghost-button danger-button" type="button">删除</button>
+        </div>
+      </article>
+    </template>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

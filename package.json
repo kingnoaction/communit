@@ -1,0 +1,12 @@
+{
+  "name": "multi-ai-web-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "playwright": "^1.59.1"
+  }
+}

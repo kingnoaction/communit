@@ -1,0 +1,13 @@
+2026/04/21-16:20:02.712 c5d8 Reusing MANIFEST C:\communit\.sessions\zhipu\Default\IndexedDB\https_chat.z.ai_0.indexeddb.leveldb/MANIFEST-000001
+2026/04/21-16:20:02.713 c5d8 Recovering log #7
+2026/04/21-16:20:02.713 c5d8 Reusing old log C:\communit\.sessions\zhipu\Default\IndexedDB\https_chat.z.ai_0.indexeddb.leveldb/000007.log 
+2026/04/21-16:20:02.718 2248 Level-0 table #11: started
+2026/04/21-16:20:02.723 2248 Level-0 table #11: 1076 bytes OK
+2026/04/21-16:20:02.725 2248 Delete type=0 #7
+2026/04/21-16:20:02.725 2248 Manual compaction at level-0 from '\x00\x04\x00\x00\x00' @ 72057594037927935 : 1 .. '\x00\x05\x00\x00\x00' @ 0 : 0; will stop at '\x00\x04\x00\x00\xc8\x04\x00d\x00a\x00t\x00a' @ 212 : 1
+2026/04/21-16:20:02.725 2248 Compacting 1@0 + 1@1 files
+2026/04/21-16:20:02.731 2248 Generated table #12@0: 21 keys, 631 bytes
+2026/04/21-16:20:02.731 2248 Compacted 1@0 + 1@1 files => 631 bytes
+2026/04/21-16:20:02.732 2248 compacted to: files[ 0 1 1 0 0 0 0 ]
+2026/04/21-16:20:02.732 2248 Delete type=2 #11
+2026/04/21-16:20:02.732 2248 Manual compaction at level-0 from '\x00\x04\x00\x00\xc8\x04\x00d\x00a\x00t\x00a' @ 212 : 1 .. '\x00\x05\x00\x00\x00' @ 0 : 0; will stop at (end)
