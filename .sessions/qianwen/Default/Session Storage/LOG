@@ -1,8 +1,3 @@
-2026/04/21-17:42:43.566 7d1c Reusing MANIFEST C:\communit\.sessions\qianwen\Default\Session Storage/MANIFEST-000001
-2026/04/21-17:42:43.566 7d1c Recovering log #30
-2026/04/21-17:42:43.567 7d1c Level-0 table #32: started
-2026/04/21-17:42:43.571 7d1c Level-0 table #32: 38562 bytes OK
-2026/04/21-17:42:43.571 7d1c Recovering log #32
-2026/04/21-17:42:43.574 7d1c Reusing old log C:\communit\.sessions\qianwen\Default\Session Storage/000032.log 
-2026/04/21-17:42:43.576 7d1c Delete type=0 #30
-2026/04/21-17:42:43.576 7d1c Delete type=2 #33
+2026/04/21-17:44:24.045 1407c Reusing MANIFEST C:\communit\.sessions\qianwen\Default\Session Storage/MANIFEST-000001
+2026/04/21-17:44:24.046 1407c Recovering log #32
+2026/04/21-17:44:24.047 1407c Reusing old log C:\communit\.sessions\qianwen\Default\Session Storage/000032.log 
