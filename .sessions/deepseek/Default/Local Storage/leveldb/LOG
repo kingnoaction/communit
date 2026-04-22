@@ -1,3 +1,14 @@
-2026/04/21-17:44:23.862 41fc Reusing MANIFEST C:\communit\.sessions\deepseek\Default\Local Storage\leveldb/MANIFEST-000001
-2026/04/21-17:44:23.866 41fc Recovering log #75
-2026/04/21-17:44:23.868 41fc Reusing old log C:\communit\.sessions\deepseek\Default\Local Storage\leveldb/000075.log 
+2026/04/22-10:14:34.597 4228 Reusing MANIFEST C:\communit\.sessions\deepseek\Default\Local Storage\leveldb/MANIFEST-000001
+2026/04/22-10:14:34.604 4228 Recovering log #75
+2026/04/22-10:14:34.604 4228 Level-0 table #77: started
+2026/04/22-10:14:34.607 4228 Level-0 table #77: 16702 bytes OK
+2026/04/22-10:14:34.609 4228 Delete type=0 #75
+2026/04/22-10:14:34.610 61c4 Compacting 4@0 + 1@1 files
+2026/04/22-10:14:34.616 61c4 Generated table #79@0: 29 keys, 9561 bytes
+2026/04/22-10:14:34.616 61c4 Compacted 4@0 + 1@1 files => 9561 bytes
+2026/04/22-10:14:34.617 61c4 compacted to: files[ 0 1 0 0 0 0 0 ]
+2026/04/22-10:14:34.617 61c4 Delete type=2 #66
+2026/04/22-10:14:34.617 61c4 Delete type=2 #68
+2026/04/22-10:14:34.617 61c4 Delete type=2 #71
+2026/04/22-10:14:34.617 61c4 Delete type=2 #74
+2026/04/22-10:14:34.618 61c4 Delete type=2 #77

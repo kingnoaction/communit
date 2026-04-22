@@ -1,3 +1,14 @@
-2026/04/21-17:44:24.045 1407c Reusing MANIFEST C:\communit\.sessions\qianwen\Default\Session Storage/MANIFEST-000001
-2026/04/21-17:44:24.046 1407c Recovering log #32
-2026/04/21-17:44:24.047 1407c Reusing old log C:\communit\.sessions\qianwen\Default\Session Storage/000032.log 
+2026/04/22-10:14:34.833 9c28 Reusing MANIFEST C:\communit\.sessions\qianwen\Default\Session Storage/MANIFEST-000001
+2026/04/22-10:14:34.841 9c28 Recovering log #32
+2026/04/22-10:14:34.842 9c28 Level-0 table #34: started
+2026/04/22-10:14:34.849 9c28 Level-0 table #34: 36969 bytes OK
+2026/04/22-10:14:34.852 9c28 Delete type=0 #32
+2026/04/22-10:14:34.853 6a30 Compacting 4@0 + 1@1 files
+2026/04/22-10:14:34.864 6a30 Generated table #36@0: 40 keys, 18205 bytes
+2026/04/22-10:14:34.864 6a30 Compacted 4@0 + 1@1 files => 18205 bytes
+2026/04/22-10:14:34.865 6a30 compacted to: files[ 0 1 0 0 0 0 0 ]
+2026/04/22-10:14:34.865 6a30 Delete type=2 #25
+2026/04/22-10:14:34.865 6a30 Delete type=2 #27
+2026/04/22-10:14:34.865 6a30 Delete type=2 #30
+2026/04/22-10:14:34.865 6a30 Delete type=2 #32
+2026/04/22-10:14:34.865 6a30 Delete type=2 #34
