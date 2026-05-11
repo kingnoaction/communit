@@ -4,6 +4,11 @@ const DEFAULT_QIANWEN_URL = "https://www.qianwen.com/";
 const DEFAULT_WENXIN_URL = "https://yiyan.baidu.com/";
 const DEFAULT_STRENGTH_ORDER = ["deepseek", "qianwen", "wenxin"];
 
+function readEnv(name, fallback = "") {
+  const value = process.env[name];
+  return typeof value === "string" ? value.trim() : fallback;
+}
+
 function parseList(rawValue) {
   return String(rawValue || "")
     .split(",")
@@ -40,18 +45,18 @@ function resolveStrengthRank(platformId, strengthOrder) {
 }
 
 const strengthOrder = parsePlatformOrder(
-  process.env.PLATFORM_STRENGTH_ORDER || DEFAULT_STRENGTH_ORDER.join(",")
+  readEnv("PLATFORM_STRENGTH_ORDER", DEFAULT_STRENGTH_ORDER.join(","))
 );
 const orderedStrengthIds = strengthOrder.concat(
   DEFAULT_STRENGTH_ORDER.filter((id) => !strengthOrder.includes(id))
 );
 
-export const PLATFORM_MODE = process.env.PLATFORM_MODE || DEFAULT_PLATFORM_MODE;
-export const SERVER_PORT = Number(process.env.PORT || 3107);
-export const PLAYWRIGHT_HEADLESS = process.env.PLAYWRIGHT_HEADLESS !== "false";
-export const SESSION_ROOT_DIR = process.env.SESSION_ROOT_DIR || ".sessions";
+export const PLATFORM_MODE = readEnv("PLATFORM_MODE", DEFAULT_PLATFORM_MODE);
+export const SERVER_PORT = Number(readEnv("PORT", "3107"));
+export const PLAYWRIGHT_HEADLESS = readEnv("PLAYWRIGHT_HEADLESS", "true") !== "false";
+export const SESSION_ROOT_DIR = readEnv("SESSION_ROOT_DIR", ".sessions");
 export const BROWSER_PLATFORMS = parsePlatformList(
-  process.env.BROWSER_PLATFORMS || (PLATFORM_MODE === "browser" ? "all" : "")
+  readEnv("BROWSER_PLATFORMS", PLATFORM_MODE === "browser" ? "all" : "")
 );
 export const PLATFORM_STRENGTH_ORDER = orderedStrengthIds;
 

@@ -24,7 +24,7 @@ npm start
 $env:PLATFORM_MODE="browser"
 $env:BROWSER_PLATFORMS="all"
 $env:PLAYWRIGHT_HEADLESS="false"
-node "C:/communit/src/server.js"
+node "./src/server.js"
 ```
 
 打开地址：
@@ -84,14 +84,14 @@ DeepSeek -> 千问 -> 文心一言
 平台登录状态保存在：
 
 ```text
-C:/communit/.sessions
+.sessions
 ```
 
 默认子目录：
 
-- `C:/communit/.sessions/deepseek`
-- `C:/communit/.sessions/qianwen`
-- `C:/communit/.sessions/wenxin`
+- `.sessions/deepseek`
+- `.sessions/qianwen`
+- `.sessions/wenxin`
 
 ## 接口
 

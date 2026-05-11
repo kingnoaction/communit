@@ -1,3 +1,2 @@
-2026/04/22-10:14:34.832 16340 Reusing MANIFEST C:\communit\.sessions\wenxin\Default\Session Storage/MANIFEST-000001
-2026/04/22-10:14:34.841 16340 Recovering log #4
-2026/04/22-10:14:34.842 16340 Reusing old log C:\communit\.sessions\wenxin\Default\Session Storage/000004.log 
+2026/05/06-01:48:53.606 44e68 Creating DB E:\project\communit\.sessions\wenxin\Default\Session Storage since it was missing.
+2026/05/06-01:48:53.621 44e68 Reusing MANIFEST E:\project\communit\.sessions\wenxin\Default\Session Storage/MANIFEST-000001

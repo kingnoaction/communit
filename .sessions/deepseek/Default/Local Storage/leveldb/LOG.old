@@ -1,3 +1,5 @@
-2026/04/21-17:44:23.862 41fc Reusing MANIFEST C:\communit\.sessions\deepseek\Default\Local Storage\leveldb/MANIFEST-000001
-2026/04/21-17:44:23.866 41fc Recovering log #75
-2026/04/21-17:44:23.868 41fc Reusing old log C:\communit\.sessions\deepseek\Default\Local Storage\leveldb/000075.log 
+2026/05/06-10:20:53.683 2974 Reusing MANIFEST E:\project\communit\.sessions\deepseek\Default\Local Storage\leveldb/MANIFEST-000001
+2026/05/06-10:20:53.690 2974 Recovering log #4
+2026/05/06-10:20:53.690 2974 Level-0 table #6: started
+2026/05/06-10:20:53.695 2974 Level-0 table #6: 17971 bytes OK
+2026/05/06-10:20:53.703 2974 Delete type=0 #4

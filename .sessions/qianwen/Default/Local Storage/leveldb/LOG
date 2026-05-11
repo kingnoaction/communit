@@ -1,3 +1,4 @@
-2026/04/22-10:14:34.601 9c28 Reusing MANIFEST C:\communit\.sessions\qianwen\Default\Local Storage\leveldb/MANIFEST-000001
-2026/04/22-10:14:34.609 9c28 Recovering log #18
-2026/04/22-10:14:34.611 9c28 Reusing old log C:\communit\.sessions\qianwen\Default\Local Storage\leveldb/000018.log 
+2026/05/06-01:48:51.328 bb4c8 Creating DB E:\project\communit\.sessions\qianwen\Default\Local Storage\leveldb since it was missing.
+2026/05/06-01:48:51.344 bb4c8 Reusing MANIFEST E:\project\communit\.sessions\qianwen\Default\Local Storage\leveldb/MANIFEST-000001
+2026/05/06-01:49:16.685 bb4c8 Level-0 table #5: started
+2026/05/06-01:49:16.704 bb4c8 Level-0 table #5: 222709 bytes OK

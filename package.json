@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "start:browser": "set \"PLATFORM_MODE=browser\" && set \"BROWSER_PLATFORMS=all\" && set \"PLAYWRIGHT_HEADLESS=false\" && node src/server.js",
+    "install:browser": "npx playwright install chromium"
   },
   "dependencies": {
     "playwright": "^1.59.1"
