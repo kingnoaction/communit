@@ -15,4 +15,12 @@ export class BaseAdapter {
       ...payload
     });
   }
+
+  emitStage(onEvent, stage, message, payload = {}) {
+    this.emit(onEvent, "start", {
+      stage,
+      message,
+      ...payload
+    });
+  }
 }

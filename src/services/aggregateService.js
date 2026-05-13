@@ -2,11 +2,21 @@ import { PLATFORM_MODE } from "../config/platforms.js";
 import { MockAdapter } from "../adapters/mockAdapter.js";
 import { BrowserAdapter } from "../adapters/browserAdapter.js";
 import { DeepSeekAdapter } from "../adapters/deepseekAdapter.js";
+import { DoubaoAdapter } from "../adapters/doubaoAdapter.js";
+import { WenxinAdapter } from "../adapters/wenxinAdapter.js";
 import { getReadyPlatforms } from "./platformSessionService.js";
 
 function createAdapter(platform) {
   if (platform.mode === "browser" && platform.id === "deepseek") {
     return new DeepSeekAdapter(platform);
+  }
+
+  if (platform.mode === "browser" && platform.id === "doubao") {
+    return new DoubaoAdapter(platform);
+  }
+
+  if (platform.mode === "browser" && platform.id === "wenxin") {
+    return new WenxinAdapter(platform);
   }
 
   if (platform.mode === "browser") {
@@ -83,6 +93,7 @@ export async function streamAggregatedResponses({
       await adapter.run({
         prompt,
         attachments: platform.supportsAttachments ? attachments : [],
+        background: true,
         signal,
         onEvent: (event) => {
           response.write(serialiseEvent(event, event.type));

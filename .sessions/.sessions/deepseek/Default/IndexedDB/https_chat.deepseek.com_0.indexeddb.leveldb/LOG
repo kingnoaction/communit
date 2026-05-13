@@ -1,4 +1,0 @@
-2026/04/21-15:13:04.523 6a84 Reusing MANIFEST C:\communit\.sessions\.sessions\deepseek\Default\IndexedDB\https_chat.deepseek.com_0.indexeddb.leveldb/MANIFEST-000001
-2026/04/21-15:13:04.524 6a84 Recovering log #18
-2026/04/21-15:13:04.524 6a84 Reusing old log C:\communit\.sessions\.sessions\deepseek\Default\IndexedDB\https_chat.deepseek.com_0.indexeddb.leveldb/000018.log 
-2026/04/21-15:13:04.526 14ea4 Manual compaction at level-0 from '\x00\x09\x00\x00\x00' @ 72057594037927935 : 1 .. '\x00\x0a\x00\x00\x00' @ 0 : 0; will stop at (end)

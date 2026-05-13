@@ -1,5 +1,0 @@
-
-> multi-ai-web-prototype@0.1.0 start:browser
-> set "PLATFORM_MODE=browser" && set "BROWSER_PLATFORMS=all" && set "PLAYWRIGHT_HEADLESS=false" && node src/server.js
-
-服务已启动：http://127.0.0.1:3107 (mode=browser)

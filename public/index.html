@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>国产 AI 对话工作台</title>
+    <title>Communit 多平台对话工作台</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
@@ -11,9 +11,9 @@
       <aside class="sidebar">
         <section class="brand-panel">
           <p class="eyebrow">Domestic AI Console</p>
-          <h1>国产模型对话工作台</h1>
+          <h1>Communit 多平台对话工作台</h1>
           <p class="subtitle">
-            当前仅启用 DeepSeek、千问、文心一言。先逐个平台登录并校验账号，再在主对话区发起聚合。
+            先逐个平台登录并校验账号，再按需开启你要参与本轮对话的 AI 工具。发送时只会请求当前开启的平台。
           </p>
           <div class="toolbar">
             <span id="modeBadge" class="pill">加载中...</span>
@@ -23,16 +23,16 @@
 
         <section class="platform-panel">
           <div class="section-head">
-            <h2>平台账号</h2>
-            <p>豆包已临时下线，后续可再恢复开发。</p>
+            <h2>平台账号与开关</h2>
+            <p>登录校验时会打开可见窗口，正式发送时只调用当前开启的平台。</p>
           </div>
           <div id="platformList" class="platform-list"></div>
         </section>
 
         <section class="archive-panel">
           <div class="section-head">
-            <h2>会话归档</h2>
-            <p>当前会话可以保存到本地浏览器，后续可恢复查看。</p>
+            <h2>自动归档</h2>
+            <p>每一轮结果完成后会自动归档，当前工作区只保留最新一轮，避免对话区越堆越长。</p>
           </div>
           <div id="archiveEmpty" class="archive-empty">还没有归档会话。</div>
           <div id="archiveList" class="archive-list"></div>
@@ -42,24 +42,26 @@
       <section class="chat-shell">
         <header class="chat-header">
           <div>
-            <p class="chat-kicker">Conversation</p>
-            <h2>聚合对话</h2>
+            <p class="chat-kicker">Workspace</p>
+            <h2>当前对比区</h2>
           </div>
           <div class="chat-header-side">
-            <p class="chat-note">每个平台会以独立回复气泡输出，并显示官方图标。</p>
+            <p id="chatNote" class="chat-note">生成中只显示动态状态，完成后自动切成更适合比较的分屏布局。</p>
             <div class="chat-actions">
               <button id="collapseAllButton" class="ghost-button" type="button">折叠全部</button>
-              <button id="archiveButton" class="secondary-button" type="button">归档当前会话</button>
+              <button id="archiveButton" class="secondary-button" type="button">立即归档当前结果</button>
             </div>
           </div>
         </header>
 
-        <section id="chatTimeline" class="chat-timeline">
+        <section id="chatTimeline" class="chat-timeline compare-layout-1">
           <div id="emptyState" class="empty-state">
-            <p class="empty-title">先校验账号，再开始对话。</p>
-            <p class="empty-copy">
-              发送一条消息后，DeepSeek、千问、文心一言会各自生成一条回复，并按流式内容持续更新。
-            </p>
+            <div>
+              <p class="empty-title">先校验账号，再选择本轮要启用的平台。</p>
+              <p class="empty-copy">
+                只开启 DeepSeek 和千问时，完成后会自动左右分屏方便对比；开启更多平台时，会自动切换为自适应网格视图。
+              </p>
+            </div>
           </div>
         </section>
 
@@ -89,7 +91,7 @@
           <div id="attachmentList" class="attachment-list"></div>
 
           <div class="composer-actions">
-            <button id="submitButton" type="button">发送到已就绪平台</button>
+            <button id="submitButton" type="button">发送到当前已开启平台</button>
           </div>
         </section>
       </section>
@@ -112,7 +114,14 @@
           <span class="meta-pill platform-attachment"></span>
         </div>
         <p class="platform-auth"></p>
-        <button class="account-button" type="button">登录 / 校验账号</button>
+        <div class="platform-actions-row">
+          <label class="platform-toggle">
+            <input class="platform-enable" type="checkbox" />
+            <span class="platform-toggle-slider" aria-hidden="true"></span>
+            <span class="platform-toggle-text">已开启</span>
+          </label>
+          <button class="account-button" type="button">登录 / 校验账号</button>
+        </div>
       </article>
     </template>
 
@@ -133,6 +142,14 @@
             </div>
           </header>
           <div class="message-meta"></div>
+          <div class="message-progress">
+            <div class="message-progress-indicator" aria-hidden="true">
+              <span></span>
+              <span></span>
+              <span></span>
+            </div>
+            <p class="message-progress-text"></p>
+          </div>
           <div class="message-content"></div>
         </div>
       </article>

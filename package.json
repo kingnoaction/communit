@@ -1,14 +1,58 @@
 {
-  "name": "multi-ai-web-prototype",
-  "version": "0.1.0",
+  "name": "communit",
+  "productName": "Communit",
+  "version": "0.2.0",
   "private": true,
+  "description": "Desktop client for aggregating multiple domestic AI chat platforms.",
+  "author": "Codex",
   "type": "module",
+  "main": "electron/main.js",
   "scripts": {
     "start": "node src/server.js",
+    "start:desktop": "electron .",
     "start:browser": "set \"PLATFORM_MODE=browser\" && set \"BROWSER_PLATFORMS=all\" && set \"PLAYWRIGHT_HEADLESS=false\" && node src/server.js",
-    "install:browser": "npx playwright install chromium"
+    "install:browser": "set \"PLAYWRIGHT_BROWSERS_PATH=0\" && npx playwright install chromium",
+    "build:win": "npm run install:browser && electron-builder --win nsis",
+    "dist": "npm run build:win"
   },
   "dependencies": {
     "playwright": "^1.59.1"
+  },
+  "devDependencies": {
+    "electron": "^37.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.communit.desktop",
+    "productName": "Communit",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "public/**/*",
+      "src/**/*",
+      "package.json"
+    ],
+    "extraMetadata": {
+      "main": "electron/main.js"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    }
   }
 }

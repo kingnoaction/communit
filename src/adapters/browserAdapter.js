@@ -1,5 +1,5 @@
 import path from "node:path";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { BaseAdapter } from "./baseAdapter.js";
 import { PLAYWRIGHT_HEADLESS } from "../config/platforms.js";
@@ -9,9 +9,13 @@ const DEFAULT_PROMPT_SELECTORS = [
   "[contenteditable='true']",
   "input[type='text']"
 ];
+
 const DEFAULT_OUTPUT_SELECTORS = ["main", "body"];
 const DEFAULT_FILE_INPUT_SELECTORS = ["input[type='file']"];
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+const BACKGROUND_WINDOW_ARGS = ["--start-minimized", "--window-position=-32000,-32000"];
+
 const GENERIC_UI_NOISE_LINES = new Set([
   "复制",
   "复制内容",
@@ -34,18 +38,23 @@ const GENERIC_UI_NOISE_LINES = new Set([
   "上传文件",
   "添加附件",
   "切换模型",
-  "深度思考",
   "联网搜索",
-  "搜索"
+  "全网搜索",
+  "搜索",
+  "全部",
+  "全选"
 ]);
+
 const GENERIC_UI_NOISE_PATTERNS = [
-  /^已深度思考.*$/,
-  /^思考完成.*$/,
-  /^思考用时.*$/,
-  /^搜索\s*\d+\s*个网页.*$/,
-  /^继续追问[:：]?.*$/,
-  /^(复制|分享|重试|重答|重新生成|重新回答|编辑|删除|点赞|点踩|展开|收起|发送|停止生成)\s*\d*$/,
-  /^(上传|添加)(图片|文件|附件).*$/
+  /^已深度思考.*$/u,
+  /^思考完成.*$/u,
+  /^思考用时.*$/u,
+  /^搜索\s*\d+\s*个网页.*$/u,
+  /^继续追问[:：]?.*$/u,
+  /^开始(全网|联网)?搜索.*$/u,
+  /^正在(全网|联网)?搜索.*$/u,
+  /^(复制|分享|重试|重答|重新生成|重新回答|编辑|删除|点赞|点踩|展开|收起|停止生成)\s*\d*$/u,
+  /^(上传|添加)(图片|文件|附件).*$/u
 ];
 
 export class BrowserAdapter extends BaseAdapter {
@@ -65,21 +74,47 @@ export class BrowserAdapter extends BaseAdapter {
     return interactive ? 180000 : 12000;
   }
 
-  async run({ prompt, attachments = [], onEvent, signal }) {
+  async afterPageLoad() {}
+
+  async preparePromptEnvironment() {}
+
+  finaliseResponseText(rawText, options = {}) {
+    return this.normaliseResponseText(rawText, options);
+  }
+
+  backgroundHeadless() {
+    return true;
+  }
+
+  async run({ prompt, attachments = [], onEvent, signal, background = false }) {
     if (!this.platform.url) {
       throw new Error(`${this.platform.name} 缺少访问地址配置。`);
     }
 
-    const { context, page } = await this.launchPersistentSession();
+    this.emitStage(
+      onEvent,
+      "launching",
+      background
+        ? `${this.platform.name} 会话已启动，正在后台打开网页。`
+        : `${this.platform.name} 会话已启动，正在打开网页。`,
+      { background }
+    );
+
+    const { context, page } = await this.launchPersistentSession({
+      background,
+      interactive: !background
+    });
 
     try {
-      this.emit(onEvent, "start", {
-        message: `${this.platform.name} 会话已启动，正在打开网页。`
-      });
-
       await page.goto(this.platform.url, {
         waitUntil: "domcontentloaded",
         timeout: 60000
+      });
+
+      await this.afterPageLoad(page, {
+        onEvent,
+        prompt,
+        background
       });
 
       const blockedMessage = await this.detectBlockedState(page);
@@ -87,13 +122,32 @@ export class BrowserAdapter extends BaseAdapter {
         throw new Error(blockedMessage);
       }
 
+      this.emitStage(onEvent, "preparing", `${this.platform.name} 页面已就绪，正在准备提问。`, {
+        background
+      });
+
       const promptSelector = await this.waitForAnySelector(page, this.promptSelectorCandidates(), 30000);
       const outputSelectors = this.outputSelectorCandidates();
       const initialText = await this.readLatestText(page, outputSelectors, { prompt });
 
-      await this.attachFiles(page, attachments, onEvent);
+      await this.preparePromptEnvironment(page, {
+        prompt,
+        onEvent,
+        signal,
+        promptSelector,
+        background
+      });
+
+      await this.attachFiles(page, attachments, onEvent, { background });
       await this.fillPrompt(page, promptSelector, prompt);
       await this.submitPrompt(page, promptSelector);
+
+      this.emitStage(
+        onEvent,
+        "answering",
+        background ? `${this.platform.name} 正在后台生成回答。` : `${this.platform.name} 正在生成回答。`,
+        { background }
+      );
 
       const fullText = await this.streamLatestText({
         page,
@@ -104,7 +158,18 @@ export class BrowserAdapter extends BaseAdapter {
         initialText
       });
 
-      this.emit(onEvent, "complete", { text: fullText });
+      const finalText = this.finaliseResponseText(fullText, {
+        prompt,
+        initialText
+      });
+
+      this.emitStage(onEvent, "finalizing", `${this.platform.name} 正在整理最终内容。`, {
+        background
+      });
+      this.emit(onEvent, "complete", {
+        stage: "complete",
+        text: finalText
+      });
     } finally {
       await context.close();
     }
@@ -121,13 +186,18 @@ export class BrowserAdapter extends BaseAdapter {
 
     const effectiveTimeoutMs = timeoutMs ?? this.authTimeoutMs(interactive);
     const { context, page } = await this.launchPersistentSession({
-      headless: interactive ? false : PLAYWRIGHT_HEADLESS
+      interactive,
+      background: !interactive
     });
 
     try {
       await page.goto(this.platform.url, {
         waitUntil: "domcontentloaded",
         timeout: 60000
+      });
+
+      await this.afterPageLoad(page, {
+        interactive
       });
 
       const initialState = await this.readSessionState(page);
@@ -144,8 +214,7 @@ export class BrowserAdapter extends BaseAdapter {
           ready: false,
           status: "login_required",
           message:
-            initialState.blockedMessage ||
-            `${this.platform.name} 尚未完成登录，请先点击“登录 / 校验账号”。`
+            initialState.blockedMessage || `${this.platform.name} 尚未完成登录，请先点击“登录 / 校验账号”。`
         };
       }
 
@@ -208,8 +277,7 @@ export class BrowserAdapter extends BaseAdapter {
 
     return {
       ready: false,
-      blockedMessage:
-        lastBlockedMessage || `${this.platform.name} 登录等待超时，请确认是否已经完成登录。`
+      blockedMessage: lastBlockedMessage || `${this.platform.name} 登录等待超时，请确认是否已经完成登录。`
     };
   }
 
@@ -289,15 +357,49 @@ export class BrowserAdapter extends BaseAdapter {
     }
   }
 
-  async launchPersistentSession({ headless = PLAYWRIGHT_HEADLESS } = {}) {
+  resolveHeadlessMode({ interactive = false, background = false, headless } = {}) {
+    if (typeof headless === "boolean") {
+      return headless;
+    }
+
+    if (interactive) {
+      return false;
+    }
+
+    if (background) {
+      return this.backgroundHeadless();
+    }
+
+    return PLAYWRIGHT_HEADLESS;
+  }
+
+  backgroundLaunchArgs() {
+    return BACKGROUND_WINDOW_ARGS;
+  }
+
+  async launchPersistentSession({ headless, interactive = false, background = false } = {}) {
     const playwright = await this.loadPlaywright();
-    const context = await playwright.chromium.launchPersistentContext(this.resolveUserDataDir(), {
-      channel: this.platform.browserChannel || undefined,
+    const userDataDir = this.resolveUserDataDir();
+    const effectiveHeadless = this.resolveHeadlessMode({
       headless,
+      interactive,
+      background
+    });
+
+    mkdirSync(userDataDir, { recursive: true });
+
+    const launchArgs = [...(this.platform.launchArgs || [])];
+    if (background && !effectiveHeadless) {
+      launchArgs.push(...this.backgroundLaunchArgs());
+    }
+
+    const context = await playwright.chromium.launchPersistentContext(userDataDir, {
+      channel: this.platform.browserChannel || undefined,
+      headless: effectiveHeadless,
       ignoreDefaultArgs: this.platform.ignoreDefaultArgs?.length
         ? this.platform.ignoreDefaultArgs
         : undefined,
-      args: this.platform.launchArgs?.length ? this.platform.launchArgs : undefined,
+      args: launchArgs.length > 0 ? launchArgs : undefined,
       locale: this.platform.browserLocale || undefined,
       userAgent: this.platform.browserUserAgent || undefined,
       viewport: {
@@ -307,6 +409,10 @@ export class BrowserAdapter extends BaseAdapter {
     });
 
     const page = context.pages()[0] || (await context.newPage());
+    if (interactive && !effectiveHeadless) {
+      await page.bringToFront().catch(() => {});
+    }
+
     return { context, page };
   }
 
@@ -370,7 +476,7 @@ export class BrowserAdapter extends BaseAdapter {
     return false;
   }
 
-  async attachFiles(page, attachments, onEvent) {
+  async attachFiles(page, attachments, onEvent, { background = false } = {}) {
     if (!attachments?.length) {
       return;
     }
@@ -405,8 +511,8 @@ export class BrowserAdapter extends BaseAdapter {
 
     await this.waitForAttachmentReady(page, attachments.length);
 
-    this.emit(onEvent, "start", {
-      message: `${this.platform.name} 已附加 ${attachments.length} 个文件。`
+    this.emitStage(onEvent, "preparing", `${this.platform.name} 已附加 ${attachments.length} 个文件。`, {
+      background
     });
   }
 
@@ -484,6 +590,7 @@ export class BrowserAdapter extends BaseAdapter {
       text = text.replace(new RegExp(`^${escapedPrompt}\\s*`, "u"), "").trim();
     }
 
+    const seenLongLines = new Set();
     const lines = text
       .split("\n")
       .map((line) => line.trimEnd())
@@ -513,6 +620,14 @@ export class BrowserAdapter extends BaseAdapter {
         return false;
       }
 
+      if (compact.length >= 8) {
+        const key = compact.toLowerCase();
+        if (seenLongLines.has(key)) {
+          return false;
+        }
+        seenLongLines.add(key);
+      }
+
       return true;
     });
 
@@ -523,11 +638,7 @@ export class BrowserAdapter extends BaseAdapter {
   }
 
   isPlatformLabelLine(line) {
-    const labels = [
-      this.platform.name,
-      this.platform.modelLabel,
-      this.platform.providerLabel
-    ]
+    const labels = [this.platform.name, this.platform.modelLabel, this.platform.providerLabel]
       .filter(Boolean)
       .map((item) => String(item).trim());
 

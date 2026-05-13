@@ -2,12 +2,22 @@ import { getResolvedPlatforms } from "../config/platforms.js";
 import { MockAdapter } from "../adapters/mockAdapter.js";
 import { BrowserAdapter } from "../adapters/browserAdapter.js";
 import { DeepSeekAdapter } from "../adapters/deepseekAdapter.js";
+import { DoubaoAdapter } from "../adapters/doubaoAdapter.js";
+import { WenxinAdapter } from "../adapters/wenxinAdapter.js";
 
 const platformAuthState = new Map();
 
 function createAdapter(platform) {
   if (platform.mode === "browser" && platform.id === "deepseek") {
     return new DeepSeekAdapter(platform);
+  }
+
+  if (platform.mode === "browser" && platform.id === "doubao") {
+    return new DoubaoAdapter(platform);
+  }
+
+  if (platform.mode === "browser" && platform.id === "wenxin") {
+    return new WenxinAdapter(platform);
   }
 
   if (platform.mode === "browser") {
@@ -28,7 +38,7 @@ function defaultAuthState(platform, adapter) {
   if (typeof adapter.hasStoredSession === "function" && adapter.hasStoredSession()) {
     return {
       authStatus: "saved",
-      authMessage: "检测到本地会话，请点击“登录 / 校验账号”确认账号仍然有效。"
+      authMessage: "检测到本地会话，请点击“登录 / 校验账号”确认当前登录状态。"
     };
   }
 
@@ -84,6 +94,23 @@ export async function authenticatePlatform(platformId, { interactive = true } = 
   });
 
   const adapter = createAdapter(platform);
+
+  if (interactive && platform.authStatus === "saved") {
+    const silentResult = await adapter.ensureSessionReady({ interactive: false });
+    if (silentResult.ready) {
+      const silentAuthState = {
+        authStatus: silentResult.status,
+        authMessage: silentResult.message
+      };
+
+      platformAuthState.set(platform.id, silentAuthState);
+      return {
+        ...platform,
+        ...silentAuthState
+      };
+    }
+  }
+
   const result = await adapter.ensureSessionReady({ interactive });
   const authState = {
     authStatus: result.status,

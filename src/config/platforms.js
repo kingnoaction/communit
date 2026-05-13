@@ -1,8 +1,9 @@
 const DEFAULT_PLATFORM_MODE = "mock";
 const DEFAULT_DEEPSEEK_URL = "https://chat.deepseek.com/";
 const DEFAULT_QIANWEN_URL = "https://www.qianwen.com/";
+const DEFAULT_DOUBAO_URL = "https://www.doubao.com/chat/";
 const DEFAULT_WENXIN_URL = "https://yiyan.baidu.com/";
-const DEFAULT_STRENGTH_ORDER = ["deepseek", "qianwen", "wenxin"];
+const DEFAULT_STRENGTH_ORDER = ["deepseek", "qianwen", "doubao", "wenxin"];
 
 function readEnv(name, fallback = "") {
   const value = process.env[name];
@@ -187,6 +188,52 @@ const BASE_PLATFORM_CONFIGS = [
     userDataDir: process.env.QIANWEN_USER_DATA_DIR || `${SESSION_ROOT_DIR}/qianwen`,
     supportsAttachments: true,
     interactiveAuthTimeoutMs: Number(process.env.QIANWEN_AUTH_TIMEOUT_MS || 180000)
+  },
+  {
+    id: "doubao",
+    name: "豆包",
+    modelLabel: process.env.DOUBAO_MODEL_LABEL || "豆包",
+    providerLabel: "字节跳动",
+    iconUrl:
+      process.env.DOUBAO_ICON_URL ||
+      "https://lf-flow-web-cdn.doubao.com/obj/flow-doubao/doubao/web/doubao_avatar.png",
+    themeColor: process.env.DOUBAO_THEME_COLOR || "#22a06b",
+    url: process.env.DOUBAO_URL || DEFAULT_DOUBAO_URL,
+    browserLocale: process.env.DOUBAO_BROWSER_LOCALE || "zh-CN",
+    promptSelectors: resolveSelectors(process.env.DOUBAO_PROMPT_SELECTOR, [
+      "textarea[placeholder='发消息...']",
+      "textarea.semi-input-textarea",
+      "textarea",
+      "[contenteditable='true']"
+    ]),
+    sendSelectors: resolveSelectors(process.env.DOUBAO_SEND_SELECTOR, [
+      "button[aria-label*='发送']",
+      "button:has-text('发送')",
+      "button[type='submit']"
+    ]),
+    outputSelectors: resolveSelectors(process.env.DOUBAO_OUTPUT_SELECTOR, [
+      "[class*='answer']",
+      "[class*='response']",
+      "[class*='markdown']",
+      "[class*='assistant']",
+      "[class*='rich-text']"
+    ]),
+    attachButtonSelectors: resolveSelectors(process.env.DOUBAO_ATTACH_BUTTON_SELECTOR, []),
+    fileInputSelectors: resolveSelectors(process.env.DOUBAO_FILE_INPUT_SELECTOR, []),
+    attachmentReadySelectors: resolveSelectors(process.env.DOUBAO_ATTACHMENT_READY_SELECTOR, []),
+    loginIndicatorSelectors: resolveSelectors(process.env.DOUBAO_LOGIN_SELECTOR, [
+      "button:has-text('登录')"
+    ]),
+    loginTriggerSelectors: resolveSelectors(process.env.DOUBAO_LOGIN_TRIGGER_SELECTOR, [
+      "button:has-text('登录')"
+    ]),
+    loginTextPatterns: resolveSelectors(process.env.DOUBAO_LOGIN_TEXT, []),
+    loginUrlPatterns: resolveSelectors(process.env.DOUBAO_LOGIN_URL, []),
+    loginRequiredMessage:
+      process.env.DOUBAO_LOGIN_MESSAGE || "豆包当前未登录，请先在浏览器中完成登录。",
+    userDataDir: process.env.DOUBAO_USER_DATA_DIR || `${SESSION_ROOT_DIR}/doubao`,
+    supportsAttachments: false,
+    interactiveAuthTimeoutMs: Number(process.env.DOUBAO_AUTH_TIMEOUT_MS || 180000)
   },
   {
     id: "wenxin",

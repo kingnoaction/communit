@@ -3,6 +3,7 @@ const promptInput = document.querySelector("#prompt");
 const submitButton = document.querySelector("#submitButton");
 const modeBadge = document.querySelector("#modeBadge");
 const platformSummary = document.querySelector("#platformSummary");
+const chatNote = document.querySelector("#chatNote");
 const platformTemplate = document.querySelector("#platformTemplate");
 const messageTemplate = document.querySelector("#messageTemplate");
 const archiveTemplate = document.querySelector("#archiveTemplate");
@@ -17,8 +18,9 @@ const archiveList = document.querySelector("#archiveList");
 const archiveEmpty = document.querySelector("#archiveEmpty");
 
 const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024;
-const ARCHIVE_STORAGE_KEY = "communit.chat.archives.v1";
 const MAX_ARCHIVE_COUNT = 30;
+const ARCHIVE_STORAGE_KEY = "communit.chat.archives.v2";
+const PLATFORM_SELECTION_STORAGE_KEY = "communit.platform.enabled.v1";
 const ALLOWED_ATTACHMENT_TYPES = new Set([
   "application/pdf",
   "image/png",
@@ -26,6 +28,7 @@ const ALLOWED_ATTACHMENT_TYPES = new Set([
   "image/webp",
   "image/gif"
 ]);
+
 const EXTENSION_MIME_MAP = {
   pdf: "application/pdf",
   png: "image/png",
@@ -35,12 +38,24 @@ const EXTENSION_MIME_MAP = {
   gif: "image/gif"
 };
 
+const STAGE_STATUS_MAP = {
+  queueing: "排队中",
+  launching: "启动中",
+  preparing: "准备中",
+  searching: "检索中",
+  answering: "生成中",
+  finalizing: "整理中",
+  complete: "已完成",
+  error: "失败"
+};
+
 let currentAbortController = null;
 let selectedFiles = [];
 let currentPlatforms = [];
 let currentConversation = [];
 let archivedSessions = [];
 let currentRunMessageMap = new Map();
+let currentArchiveId = "";
 const platformCardMap = new Map();
 const messageStateMap = new Map();
 
@@ -206,6 +221,10 @@ function setMessageContent(node, text) {
   node.innerHTML = formatMessageHtml(text);
 }
 
+function getRecordDisplayContent(record) {
+  return String(record.finalContent || record.content || "").trim();
+}
+
 function createMessageRecord({
   id,
   type,
@@ -215,10 +234,18 @@ function createMessageRecord({
   status = "",
   meta = "",
   content = "",
+  pendingContent = "",
+  finalContent = "",
+  progressMessage = "",
   collapsed = false,
   hasError = false,
+  isComplete = type === "user",
+  renderMode = "final-on-complete",
+  stage = "idle",
   createdAt = Date.now()
 }) {
+  const resolvedFinalContent = finalContent || (isComplete ? content : "");
+
   return {
     id: id || `message-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     type,
@@ -227,9 +254,15 @@ function createMessageRecord({
     accent,
     status,
     meta,
-    content,
+    content: resolvedFinalContent || content,
+    pendingContent,
+    finalContent: resolvedFinalContent,
+    progressMessage,
     collapsed,
     hasError,
+    isComplete,
+    renderMode,
+    stage,
     createdAt
   };
 }
@@ -238,17 +271,28 @@ function cloneMessageRecord(record) {
   return createMessageRecord(record);
 }
 
-function syncEmptyState() {
-  emptyState.hidden = currentConversation.length > 0;
+function loadEnabledPlatformIds() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PLATFORM_SELECTION_STORAGE_KEY) || "[]");
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  } catch {
+    return new Set();
+  }
 }
 
-function syncConversationActions() {
-  const hasMessages = currentConversation.length > 0;
-  const allCollapsed = hasMessages && currentConversation.every((message) => message.collapsed);
+function saveEnabledPlatformIds() {
+  const enabledIds = currentPlatforms.filter((platform) => platform.enabled !== false).map((platform) => platform.id);
+  localStorage.setItem(PLATFORM_SELECTION_STORAGE_KEY, JSON.stringify(enabledIds));
+}
 
-  archiveButton.disabled = !hasMessages;
-  collapseAllButton.disabled = !hasMessages;
-  collapseAllButton.textContent = allCollapsed ? "展开全部" : "折叠全部";
+function applyPlatformSelection(platforms) {
+  const savedEnabledIds = loadEnabledPlatformIds();
+  const hasSavedState = savedEnabledIds.size > 0;
+
+  return platforms.map((platform) => ({
+    ...platform,
+    enabled: hasSavedState ? savedEnabledIds.has(platform.id) : true
+  }));
 }
 
 function formatArchiveTime(timestamp) {
@@ -262,9 +306,15 @@ function formatArchiveTime(timestamp) {
 
 function buildArchiveTitle(messages) {
   const firstUserMessage = messages.find(
-    (message) => message.type === "user" && String(message.content || "").trim()
+    (message) => message.type === "user" && String(message.content || message.finalContent || "").trim()
   );
-  const source = String(firstUserMessage?.content || messages[0]?.content || "未命名会话").trim();
+  const source = String(
+    firstUserMessage?.finalContent ||
+      firstUserMessage?.content ||
+      messages[0]?.finalContent ||
+      messages[0]?.content ||
+      "未命名会话"
+  ).trim();
   const firstLine = source.split("\n").find((line) => line.trim()) || "未命名会话";
   return firstLine.length > 28 ? `${firstLine.slice(0, 28)}...` : firstLine;
 }
@@ -313,6 +363,27 @@ function loadArchivedSessions() {
   }
 }
 
+function upsertCurrentArchive() {
+  if (currentConversation.length === 0) {
+    return;
+  }
+
+  const archivePayload = {
+    id: currentArchiveId || `archive-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    title: buildArchiveTitle(currentConversation),
+    createdAt: archivedSessions.find((session) => session.id === currentArchiveId)?.createdAt || Date.now(),
+    updatedAt: Date.now(),
+    messages: currentConversation.map((message) => cloneMessageRecord(message))
+  };
+
+  currentArchiveId = archivePayload.id;
+
+  const nextSessions = archivedSessions.filter((session) => session.id !== archivePayload.id);
+  archivedSessions = [archivePayload, ...nextSessions].slice(0, MAX_ARCHIVE_COUNT);
+  saveArchivedSessions();
+  renderArchiveList();
+}
+
 function renderArchiveList() {
   archiveList.innerHTML = "";
   archiveEmpty.hidden = archivedSessions.length > 0;
@@ -321,9 +392,7 @@ function renderArchiveList() {
     const card = archiveTemplate.content.firstElementChild.cloneNode(true);
     card.dataset.archiveId = session.id;
     card.querySelector(".archive-title").textContent = session.title;
-    card.querySelector(
-      ".archive-meta"
-    ).textContent = `${formatArchiveTime(session.updatedAt)} · ${session.messages.length} 条消息`;
+    card.querySelector(".archive-meta").textContent = `${formatArchiveTime(session.updatedAt)} · ${session.messages.length} 条消息`;
 
     card.querySelector(".archive-restore").addEventListener("click", () => {
       restoreArchivedSession(session.id);
@@ -336,28 +405,19 @@ function renderArchiveList() {
   });
 }
 
-function archiveCurrentConversation() {
-  if (currentConversation.length === 0) {
-    return;
-  }
-
-  const archivedSession = {
-    id: `archive-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    title: buildArchiveTitle(currentConversation),
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-    messages: currentConversation.map((message) => cloneMessageRecord(message))
-  };
-
-  archivedSessions = [archivedSession, ...archivedSessions].slice(0, MAX_ARCHIVE_COUNT);
-  saveArchivedSessions();
-  renderArchiveList();
-}
-
 function clearRenderedMessages() {
   chatTimeline.querySelectorAll(".message").forEach((node) => node.remove());
   messageStateMap.clear();
   currentRunMessageMap = new Map();
+}
+
+function resetCurrentWorkspace() {
+  currentConversation = [];
+  currentArchiveId = "";
+  clearRenderedMessages();
+  syncEmptyState();
+  updateComparisonLayout();
+  syncConversationActions();
 }
 
 function restoreConversation(messages) {
@@ -367,6 +427,7 @@ function restoreConversation(messages) {
     createMessageBubble(message, { scroll: false });
   });
   syncEmptyState();
+  updateComparisonLayout();
   syncConversationActions();
 }
 
@@ -377,18 +438,72 @@ function restoreArchivedSession(archiveId) {
   }
 
   closeStream();
+  currentArchiveId = session.id;
   restoreConversation(session.messages);
-  chatTimeline.scrollTop = chatTimeline.scrollHeight;
+  chatTimeline.scrollTop = 0;
 }
 
 function deleteArchivedSession(archiveId) {
   archivedSessions = archivedSessions.filter((session) => session.id !== archiveId);
+  if (currentArchiveId === archiveId) {
+    currentArchiveId = "";
+  }
   saveArchivedSessions();
   renderArchiveList();
 }
 
-function readyPlatforms() {
-  return currentPlatforms.filter((platform) => platform.mode === "mock" || platform.authStatus === "ready");
+function syncEmptyState() {
+  emptyState.hidden = currentConversation.length > 0;
+}
+
+function getCurrentAssistantCount() {
+  return currentConversation.filter((message) => message.type === "assistant").length;
+}
+
+function updateComparisonLayout() {
+  const assistantCount = getCurrentAssistantCount();
+  chatTimeline.classList.remove("compare-layout-1", "compare-layout-2", "compare-layout-3");
+
+  if (assistantCount === 2) {
+    chatTimeline.classList.add("compare-layout-2");
+    return;
+  }
+
+  if (assistantCount >= 3) {
+    chatTimeline.classList.add("compare-layout-3");
+    return;
+  }
+
+  chatTimeline.classList.add("compare-layout-1");
+}
+
+function syncConversationActions() {
+  const hasMessages = currentConversation.length > 0;
+  const collapsibleMessages = currentConversation.filter((message) => {
+    if (!message.isComplete || message.type !== "assistant") {
+      return false;
+    }
+
+    return Boolean(getRecordDisplayContent(message));
+  });
+
+  const allCollapsed =
+    collapsibleMessages.length > 0 && collapsibleMessages.every((message) => message.collapsed);
+
+  archiveButton.disabled = !hasMessages;
+  collapseAllButton.disabled = collapsibleMessages.length === 0;
+  collapseAllButton.textContent = allCollapsed ? "展开全部" : "折叠全部";
+}
+
+function enabledPlatforms() {
+  return currentPlatforms.filter((platform) => platform.enabled !== false);
+}
+
+function selectedReadyPlatforms() {
+  return currentPlatforms.filter(
+    (platform) =>
+      platform.enabled !== false && (platform.mode === "mock" || platform.authStatus === "ready")
+  );
 }
 
 function getPlatform(platformId) {
@@ -399,8 +514,22 @@ function replacePlatform(nextPlatform) {
   currentPlatforms = currentPlatforms.map((platform) =>
     platform.id === nextPlatform.id ? { ...platform, ...nextPlatform } : platform
   );
-  const merged = { ...(getPlatform(nextPlatform.id) || {}), ...nextPlatform };
-  updatePlatformCard(merged);
+  const merged = getPlatform(nextPlatform.id);
+  if (merged) {
+    updatePlatformCard(merged);
+  }
+  updateSummary();
+}
+
+function setPlatformEnabled(platformId, enabled) {
+  currentPlatforms = currentPlatforms.map((platform) =>
+    platform.id === platformId ? { ...platform, enabled } : platform
+  );
+  saveEnabledPlatformIds();
+  const updated = getPlatform(platformId);
+  if (updated) {
+    updatePlatformCard(updated);
+  }
   updateSummary();
 }
 
@@ -434,8 +563,15 @@ function buttonText(platform) {
 
 function createPlatformCard(platform) {
   const card = platformTemplate.content.firstElementChild.cloneNode(true);
+  const toggleInput = card.querySelector(".platform-enable");
   const button = card.querySelector(".account-button");
+
+  toggleInput.addEventListener("change", () => {
+    setPlatformEnabled(platform.id, toggleInput.checked);
+  });
+
   button.addEventListener("click", () => handlePlatformAuth(platform.id));
+
   platformList.appendChild(card);
   platformCardMap.set(platform.id, card);
   updatePlatformCard(platform);
@@ -448,6 +584,7 @@ function updatePlatformCard(platform) {
   }
 
   card.style.setProperty("--platform-accent", platform.themeColor || "#5b6cff");
+  card.classList.toggle("platform-card-disabled", platform.enabled === false);
   card.querySelector(".platform-icon").src = platform.iconUrl || "";
   card.querySelector(".platform-icon").alt = platform.name;
   card.querySelector(".platform-name").textContent = platform.name;
@@ -459,6 +596,11 @@ function updatePlatformCard(platform) {
     : "仅文本";
   card.querySelector(".platform-auth").textContent = authText(platform);
 
+  const toggleInput = card.querySelector(".platform-enable");
+  const toggleText = card.querySelector(".platform-toggle-text");
+  toggleInput.checked = platform.enabled !== false;
+  toggleText.textContent = platform.enabled !== false ? "已开启" : "已关闭";
+
   const button = card.querySelector(".account-button");
   button.textContent = buttonText(platform);
   button.disabled = platform.mode === "mock" || platform.authStatus === "checking";
@@ -467,19 +609,32 @@ function updatePlatformCard(platform) {
 function renderPlatforms(platforms) {
   platformList.innerHTML = "";
   platformCardMap.clear();
-  currentPlatforms = platforms;
-  platforms.forEach((platform) => createPlatformCard(platform));
+  currentPlatforms = applyPlatformSelection(platforms);
+  currentPlatforms.forEach((platform) => createPlatformCard(platform));
   updateSummary();
 }
 
 function updateSummary() {
-  const readyCount = readyPlatforms().length;
-  const platformCount = currentPlatforms.length;
-  platformSummary.textContent =
-    readyCount > 0
-      ? `已就绪 ${readyCount} / ${platformCount}`
-      : `已就绪 0 / ${platformCount}`;
-  submitButton.disabled = readyCount === 0;
+  const enabledCount = enabledPlatforms().length;
+  const readyEnabledCount = selectedReadyPlatforms().length;
+  const totalCount = currentPlatforms.length;
+
+  platformSummary.textContent = `已开启 ${enabledCount} / 可发送 ${readyEnabledCount} / 全部 ${totalCount}`;
+  submitButton.disabled = readyEnabledCount === 0;
+
+  if (enabledCount === 2) {
+    chatNote.textContent = "当前选择 2 个平台，完成后会自动左右分屏，方便你直接对比两份结果。";
+  } else if (enabledCount >= 3) {
+    chatNote.textContent = "当前选择多个平台，完成后会自动切换为自适应网格视图，并在每轮结束后自动归档。";
+  } else if (enabledCount === 1) {
+    chatNote.textContent = "当前只开启 1 个平台，结果会聚焦展示；新一轮发送前上一轮会自动归档。";
+  } else {
+    chatNote.textContent = "请先开启至少 1 个平台，再发送提示词。";
+  }
+}
+
+function restoreSubmitAvailability() {
+  submitButton.disabled = selectedReadyPlatforms().length === 0;
 }
 
 function renderAttachmentList() {
@@ -490,7 +645,7 @@ function renderAttachmentList() {
     return;
   }
 
-  attachmentHint.textContent = `已选择 ${selectedFiles.length} 个附件，会附加到支持附件的平台。`;
+  attachmentHint.textContent = `已选择 ${selectedFiles.length} 个附件，只会附加到本轮已开启且支持附件的平台。`;
 
   selectedFiles.forEach((file) => {
     const pill = document.createElement("div");
@@ -550,19 +705,63 @@ async function handlePlatformAuth(platformId) {
   }
 }
 
+function statusFromStage(stage, fallback = "处理中") {
+  return STAGE_STATUS_MAP[stage] || fallback;
+}
+
+function describePendingMessage(record) {
+  const pendingLength = String(record.pendingContent || "").trim().length;
+
+  if (record.progressMessage && pendingLength === 0) {
+    return record.progressMessage;
+  }
+
+  if (pendingLength > 0) {
+    return `${record.progressMessage || "正在接收平台返回内容。"} 已接收 ${pendingLength} 字，完成后再展示全文。`;
+  }
+
+  return record.progressMessage || "正在等待平台返回内容。";
+}
+
 function updateMessageCollapseState(entry) {
+  const hasFinalContent = Boolean(getRecordDisplayContent(entry.record));
+  const canToggle =
+    entry.record.type === "assistant" &&
+    entry.record.isComplete &&
+    hasFinalContent &&
+    !entry.record.hasError;
   const expanded = !entry.record.collapsed;
-  entry.root.classList.toggle("message-collapsed", entry.record.collapsed);
-  entry.content.hidden = entry.record.collapsed;
+
+  entry.root.classList.toggle("message-collapsed", canToggle && entry.record.collapsed);
+  entry.content.hidden =
+    !hasFinalContent ||
+    (entry.record.type === "assistant" && !entry.record.isComplete && !entry.record.hasError) ||
+    (canToggle && entry.record.collapsed);
+
+  entry.toggle.hidden = !canToggle;
+  entry.toggle.disabled = !canToggle;
   entry.toggle.textContent = entry.record.collapsed ? "展开" : "折叠";
-  entry.toggle.setAttribute("aria-expanded", String(expanded));
+  entry.toggle.setAttribute("aria-expanded", String(canToggle ? expanded : false));
 }
 
 function syncMessageBubble(entry) {
   entry.root.classList.toggle("message-error", Boolean(entry.record.hasError));
+  entry.root.classList.toggle(
+    "message-pending",
+    entry.record.type === "assistant" && !entry.record.isComplete && !entry.record.hasError
+  );
+
   entry.status.textContent = entry.record.status;
   entry.meta.textContent = entry.record.meta;
-  setMessageContent(entry.content, entry.record.content);
+
+  const displayContent = getRecordDisplayContent(entry.record);
+  setMessageContent(entry.content, displayContent);
+
+  const shouldShowProgress =
+    entry.record.type === "assistant" && !entry.record.isComplete && !entry.record.hasError;
+  entry.progress.hidden = !shouldShowProgress;
+  entry.progressText.textContent = shouldShowProgress ? describePendingMessage(entry.record) : "";
+
   updateMessageCollapseState(entry);
 }
 
@@ -571,6 +770,8 @@ function createMessageBubble(record, { scroll = true } = {}) {
   const avatarIcon = message.querySelector(".message-avatar-icon");
   const avatarLabel = message.querySelector(".message-avatar-label");
   const contentNode = message.querySelector(".message-content");
+  const progressNode = message.querySelector(".message-progress");
+  const progressTextNode = message.querySelector(".message-progress-text");
   const statusNode = message.querySelector(".message-status");
   const metaNode = message.querySelector(".message-meta");
   const toggleButton = message.querySelector(".message-toggle");
@@ -597,6 +798,8 @@ function createMessageBubble(record, { scroll = true } = {}) {
     status: statusNode,
     meta: metaNode,
     content: contentNode,
+    progress: progressNode,
+    progressText: progressTextNode,
     toggle: toggleButton
   };
 
@@ -617,29 +820,38 @@ function createMessageBubble(record, { scroll = true } = {}) {
   return entry;
 }
 
-function renderUserMessage(prompt, attachments) {
-  const meta =
-    attachments.length > 0
-      ? `附加 ${attachments.length} 个文件：${attachments.map((file) => file.name).join("、")}`
-      : "纯文本提问";
+function renderUserMessage(prompt, attachments, activePlatforms) {
+  const metaParts = [
+    `本轮平台：${activePlatforms.map((platform) => platform.name).join("、")}`
+  ];
+
+  if (attachments.length > 0) {
+    metaParts.push(`附件 ${attachments.length} 个`);
+  } else {
+    metaParts.push("纯文本提问");
+  }
 
   const record = createMessageRecord({
     id: `user-${Date.now()}`,
     type: "user",
     author: "你",
     status: "已发送",
-    meta,
-    content: prompt
+    meta: metaParts.join(" · "),
+    content: prompt,
+    finalContent: prompt,
+    isComplete: true
   });
 
   currentConversation.push(record);
   syncEmptyState();
+  updateComparisonLayout();
   syncConversationActions();
   createMessageBubble(record);
 }
 
 function prepareAssistantBubbles(platforms) {
   currentRunMessageMap = new Map();
+
   platforms.forEach((platform) => {
     const record = createMessageRecord({
       id: `assistant-${platform.id}-${Date.now()}`,
@@ -648,8 +860,12 @@ function prepareAssistantBubbles(platforms) {
       iconUrl: platform.iconUrl,
       accent: platform.themeColor,
       status: "等待中",
-      meta: `${platform.modelLabel} · ${platform.supportsAttachments ? "支持附件" : "仅文本"}`,
-      content: ""
+      meta: `${platform.modelLabel} · ${platform.supportsAttachments ? "支持附件" : "仅文本"} · 已开启`,
+      pendingContent: "",
+      finalContent: "",
+      progressMessage: "等待平台开始处理。",
+      isComplete: false,
+      stage: "launching"
     });
 
     currentConversation.push(record);
@@ -658,10 +874,14 @@ function prepareAssistantBubbles(platforms) {
   });
 
   syncEmptyState();
+  updateComparisonLayout();
   syncConversationActions();
 }
 
-function updateAssistantBubble(platformId, { status, meta, content, error } = {}) {
+function updateAssistantBubble(
+  platformId,
+  { status, meta, pendingContent, deltaText, finalContent, progressMessage, stage, error, isComplete } = {}
+) {
   const messageId = currentRunMessageMap.get(platformId);
   const entry = messageId ? messageStateMap.get(messageId) : null;
   if (!entry) {
@@ -676,17 +896,51 @@ function updateAssistantBubble(platformId, { status, meta, content, error } = {}
     entry.record.meta = meta;
   }
 
-  if (typeof content === "string") {
-    entry.record.content = content;
+  if (stage) {
+    entry.record.stage = stage;
+  }
+
+  if (typeof progressMessage === "string") {
+    entry.record.progressMessage = progressMessage;
+  }
+
+  if (typeof pendingContent === "string") {
+    entry.record.pendingContent = pendingContent;
+  } else if (typeof deltaText === "string" && deltaText) {
+    entry.record.pendingContent = `${entry.record.pendingContent || ""}${deltaText}`;
+  }
+
+  if (typeof finalContent === "string") {
+    entry.record.finalContent = finalContent;
+    entry.record.content = finalContent;
   }
 
   if (error) {
     entry.record.hasError = true;
+    entry.record.isComplete = true;
+    entry.record.stage = "error";
     entry.record.status = "失败";
+    entry.record.progressMessage = "";
+    entry.record.pendingContent = "";
+    entry.record.finalContent = error;
     entry.record.content = error;
+    entry.record.collapsed = false;
+  }
+
+  if (isComplete === true) {
+    entry.record.isComplete = true;
+    entry.record.progressMessage = "";
+
+    if (!entry.record.finalContent && entry.record.pendingContent) {
+      entry.record.finalContent = entry.record.pendingContent;
+      entry.record.content = entry.record.pendingContent;
+    }
+
+    entry.record.pendingContent = "";
   }
 
   syncMessageBubble(entry);
+  syncConversationActions();
 }
 
 function closeStream() {
@@ -725,8 +979,9 @@ function handleStreamEvent(eventName, data) {
   if (eventName === "session") {
     data.platforms.forEach((platform) => {
       updateAssistantBubble(platform.id, {
-        status: "排队中",
-        meta: `${platform.modelLabel} · ${platform.supportsAttachments ? "支持附件" : "仅文本"}`
+        stage: "queueing",
+        status: statusFromStage("queueing"),
+        progressMessage: "已进入任务队列，等待平台处理。"
       });
     });
     return;
@@ -734,16 +989,18 @@ function handleStreamEvent(eventName, data) {
 
   if (eventName === "start") {
     updateAssistantBubble(data.platformId, {
-      status: "处理中",
-      meta: data.message || "正在处理"
+      stage: data.stage || "preparing",
+      status: statusFromStage(data.stage, "处理中"),
+      progressMessage: data.message || "正在处理请求。"
     });
     return;
   }
 
   if (eventName === "delta") {
     updateAssistantBubble(data.platformId, {
-      status: "流式输出中",
-      content: data.text || data.delta || ""
+      status: statusFromStage("answering", "生成中"),
+      pendingContent: typeof data.text === "string" ? data.text : undefined,
+      deltaText: data.delta
     });
     return;
   }
@@ -751,13 +1008,16 @@ function handleStreamEvent(eventName, data) {
   if (eventName === "complete") {
     if (data.type === "session-complete") {
       currentAbortController = null;
+      upsertCurrentArchive();
       updateSummary();
       return;
     }
 
     updateAssistantBubble(data.platformId, {
-      status: "已完成",
-      content: data.text || ""
+      stage: "complete",
+      status: statusFromStage("complete"),
+      finalContent: typeof data.text === "string" ? data.text : undefined,
+      isComplete: true
     });
     return;
   }
@@ -766,11 +1026,12 @@ function handleStreamEvent(eventName, data) {
     if (!data.platformId) {
       platformSummary.textContent = `请求失败：${data.error}`;
       currentAbortController = null;
-      updateSummary();
+      restoreSubmitAvailability();
       return;
     }
 
     updateAssistantBubble(data.platformId, { error: data.error });
+    upsertCurrentArchive();
   }
 }
 
@@ -795,7 +1056,7 @@ async function buildPayload(prompt, files = selectedFiles) {
   return {
     prompt,
     attachments,
-    platformIds: readyPlatforms().map((platform) => platform.id)
+    platformIds: selectedReadyPlatforms().map((platform) => platform.id)
   };
 }
 
@@ -809,14 +1070,19 @@ async function bindStream(prompt) {
   if (payload.platformIds.length === 0) {
     currentAbortController = null;
     updateSummary();
-    throw new Error("当前没有已就绪的平台，请先逐个登录并校验账号。");
+    throw new Error("当前没有已开启且可发送的平台，请先开启平台并完成账号校验。");
+  }
+
+  if (currentConversation.length > 0) {
+    upsertCurrentArchive();
+    resetCurrentWorkspace();
   }
 
   const activePlatforms = payload.platformIds
     .map((platformId) => getPlatform(platformId))
     .filter(Boolean);
 
-  renderUserMessage(prompt, currentFiles);
+  renderUserMessage(prompt, currentFiles, activePlatforms);
   clearComposer();
   prepareAssistantBubbles(activePlatforms);
 
@@ -870,6 +1136,7 @@ async function bindStream(prompt) {
   }
 
   currentAbortController = null;
+  upsertCurrentArchive();
   updateSummary();
 }
 
@@ -884,7 +1151,7 @@ async function submitCurrentPrompt() {
     await bindStream(prompt);
   } catch (error) {
     platformSummary.textContent = `请求失败：${error.message}`;
-    updateSummary();
+    restoreSubmitAvailability();
   }
 }
 
@@ -922,18 +1189,23 @@ submitButton.addEventListener("click", () => {
 });
 
 archiveButton.addEventListener("click", () => {
-  archiveCurrentConversation();
+  upsertCurrentArchive();
 });
 
 collapseAllButton.addEventListener("click", () => {
-  if (currentConversation.length === 0) {
+  const collapsibleMessages = currentConversation.filter(
+    (message) => message.type === "assistant" && message.isComplete && getRecordDisplayContent(message)
+  );
+
+  if (collapsibleMessages.length === 0) {
     return;
   }
 
-  const nextCollapsed = !currentConversation.every((message) => message.collapsed);
-  currentConversation.forEach((message) => {
+  const nextCollapsed = !collapsibleMessages.every((message) => message.collapsed);
+  collapsibleMessages.forEach((message) => {
     message.collapsed = nextCollapsed;
   });
+
   messageStateMap.forEach((entry) => {
     updateMessageCollapseState(entry);
   });
@@ -953,6 +1225,7 @@ archivedSessions = loadArchivedSessions();
 renderArchiveList();
 renderAttachmentList();
 syncEmptyState();
+updateComparisonLayout();
 syncConversationActions();
 
 loadPlatforms().catch((error) => {

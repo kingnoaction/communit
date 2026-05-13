@@ -3,10 +3,13 @@ import { BaseAdapter } from "./baseAdapter.js";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class MockAdapter extends BaseAdapter {
-  async run({ prompt, attachments = [], onEvent, signal }) {
-    this.emit(onEvent, "start", {
-      message: `${this.platform.name} 模拟会话已启动。`
-    });
+  async run({ prompt, attachments = [], onEvent, signal, background = false }) {
+    this.emitStage(
+      onEvent,
+      "launching",
+      `${this.platform.name} 模拟会话已启动。`,
+      { background }
+    );
 
     const attachmentSummary =
       attachments.length > 0
@@ -23,6 +26,13 @@ export class MockAdapter extends BaseAdapter {
     const chunks = fullText.split(/(\s+|[，。；：])/).filter(Boolean);
     let merged = "";
 
+    this.emitStage(
+      onEvent,
+      "answering",
+      background ? `${this.platform.name} 正在后台生成模拟内容。` : `${this.platform.name} 正在生成模拟内容。`,
+      { background }
+    );
+
     for (const chunk of chunks) {
       if (signal?.aborted) {
         this.emit(onEvent, "error", { error: "请求已取消。" });
@@ -37,6 +47,12 @@ export class MockAdapter extends BaseAdapter {
       await sleep(60 + Math.floor(Math.random() * 120));
     }
 
-    this.emit(onEvent, "complete", { text: merged });
+    this.emitStage(onEvent, "finalizing", `${this.platform.name} 正在整理模拟结果。`, {
+      background
+    });
+    this.emit(onEvent, "complete", {
+      stage: "complete",
+      text: merged
+    });
   }
 }
